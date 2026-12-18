@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Apple Quality Prediction — System Architecture</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', Arial, sans-serif;
+      background: #f5f6fa;
+      padding: 30px;
+      color: #1a1a2e;
+    }
+
+    .page { max-width: 1100px; margin: 0 auto; }
+
+    /* ─── SHARED ─── */
+    .diagram-wrap {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 30px 30px 22px;
+      margin-bottom: 36px;
+    }
+    .diagram-title {
+      text-align: center;
+      font-size: 1.22rem;
+      font-weight: 800;
+      color: #1a1a2e;
+      letter-spacing: 0.4px;
+      margin-bottom: 24px;
+    }
+    .caption {
+      text-align: center;
+      margin-top: 18px;
+    }
+    .caption strong { color: #1565c0; font-size: 0.93rem; }
+    .caption p { color: #e53935; font-size: 0.86rem; margin-top: 3px; font-style: italic; }
+
+    /* ─── DIAGRAM 1 — ARCHITECTURE ─── */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: 200px 1fr 200px;
+      grid-template-rows: auto auto;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .layer-box {
+      border-radius: 10px;
+      border: 2px solid;
+      padding: 14px 12px;
+    }
+    .layer-box h3 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .layer-box .item {
+      background: rgba(255,255,255,0.75);
+      border-radius: 6px;
+      padding: 7px 10px;
+      margin-bottom: 7px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(0,0,0,0.07);
+    }
+    .layer-box .item:last-child { margin-bottom: 0; }
+
+    /* DATA LAYER */
+    .data-layer { border-color: #1976d2; background: #e3f0fd; grid-row: 1 / 3; }
+    .data-layer h3 { color: #1565c0; }
+
+    /* CORE ENGINE */
+    .core-layer { border-color: #388e3c; background: #e8f5e9; grid-column: 2; grid-row: 1; }
+    .core-layer h3 { color: #2e7d32; }
+    .core-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .core-card {
+      background: rgba(255,255,255,0.85);
+      border-radius: 7px;
+      padding: 9px 10px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      border: 1.5px solid #a5d6a7;
+      text-align: center;
+    }
+    .core-card .sub { font-weight: 400; font-size: 0.71rem; color: #555; margin-top: 2px; }
+    .core-full {
+      background: rgba(255,255,255,0.85);
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      border: 1.5px solid #a5d6a7;
+      text-align: center;
+      margin-top: 0;
+    }
+    .core-full .sub { font-weight: 400; font-size: 0.71rem; color: #555; margin-top: 2px; }
+
+    /* UI LAYER */
+    .ui-layer { border-color: #0288d1; background: #e1f5fe; grid-column: 2; grid-row: 2; }
+    .ui-layer h3 { color: #0277bd; }
+    .ui-inner { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .ui-card {
+      background: rgba(255,255,255,0.85);
+      border-radius: 7px;
+      padding: 9px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1.5px solid #81d4fa;
+      text-align: center;
+    }
+    .ui-card .sub { font-weight: 400; font-size: 0.70rem; color: #555; margin-top: 2px; }
+
+    /* ML MODULES */
+    .ml-layer { border-color: #7b1fa2; background: #f3e5f5; grid-column: 3; grid-row: 1; }
+    .ml-layer h3 { color: #6a1b9a; }
+
+    /* OUTPUT */
+    .out-layer { border-color: #e65100; background: #fff3e0; grid-column: 3; grid-row: 2; }
+    .out-layer h3 { color: #bf360c; }
+    .out-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .out-item {
+      background: rgba(255,255,255,0.8);
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 0.73rem;
+      font-weight: 500;
+      border: 1px solid rgba(230,81,0,0.15);
+      text-align: center;
+    }
+
+    /* Arrows between diagram 1 layers */
+    .arrows-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      margin: 8px 0;
+      font-size: 0.7rem;
+      color: #555;
+    }
+    .arrow { font-size: 1.4rem; color: #888; }
+
+    /* ─── DIAGRAM 2 — WORKFLOW ─── */
+    .workflow { display: flex; flex-direction: column; gap: 0; }
+
+    .band {
+      border-radius: 10px;
+      padding: 14px 16px;
+      position: relative;
+    }
+    .band-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* User Input band */
+    .band-user { background: #e8f5e9; border: 2px solid #43a047; }
+    .band-user .band-title { color: #2e7d32; }
+    .user-content { font-size: 0.82rem; font-weight: 500; color: #333; }
+    .user-content ul { margin: 6px 0 0 18px; }
+    .user-content ul li { margin-bottom: 2px; font-size: 0.78rem; color: #444; }
+
+    /* Arrow connector */
+    .connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      color: #666;
+      font-size: 1.5rem;
+    }
+
+    /* Processing layer */
+    .band-processing { background: #e3f0fd; border: 2px solid #1976d2; }
+    .band-processing .band-title { color: #1565c0; }
+    .proc-inner { display: grid; grid-template-columns: 1fr 220px; gap: 16px; }
+    .proc-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .proc-node {
+      background: #fff;
+      border: 1.5px solid #90caf9;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      min-width: 100px;
+    }
+    .proc-node .sub { font-weight: 400; font-size: 0.68rem; color: #666; margin-top: 2px; }
+    .proc-diamond {
+      background: #fff9c4;
+      border: 1.5px solid #f9a825;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      min-width: 100px;
+    }
+    .proc-arrow { font-size: 1.2rem; color: #666; }
+    .proc-valid { font-size: 0.65rem; color: #2e7d32; font-weight: 700; }
+    .proc-invalid { font-size: 0.65rem; color: #c62828; font-weight: 700; }
+    .error-node {
+      background: #ffebee;
+      border: 1.5px solid #ef9a9a;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-align: center;
+      color: #c62828;
+    }
+    .artifacts-box {
+      background: #fff;
+      border: 2px solid #7b1fa2;
+      border-radius: 9px;
+      padding: 12px;
+    }
+    .artifacts-box h4 {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #6a1b9a;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .artifact-item {
+      background: #f3e5f5;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 0.73rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+      border: 1px solid #ce93d8;
+    }
+    .artifact-arrow {
+      font-size: 0.68rem;
+      color: #888;
+      text-align: center;
+      margin: 2px 0;
+    }
+
+    /* Output band */
+    .band-output { background: #e0f7fa; border: 2px solid #00838f; }
+    .band-output .band-title { color: #006064; }
+    .output-inner { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .output-item {
+      background: #fff;
+      border: 1.5px solid #80deea;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .output-item .sub { font-weight: 400; font-size: 0.70rem; color: #555; margin-top: 3px; }
+    .output-item .icon { font-size: 1.4rem; display: block; margin-bottom: 4px; }
+
+    /* Feedback arrow */
+    .feedback-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      margin: 10px 0 0 0;
+      font-size: 0.72rem;
+      color: #0277bd;
+      font-weight: 600;
+    }
+
+    /* Validation flow row */
+    .valid-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .valid-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @media print {
+      body { background: #fff; padding: 10px; }
+      .diagram-wrap { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!--  DIAGRAM 1 — ARCHITECTURE                                   -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="diagram-wrap">
+    <div class="diagram-title">🍎 Apple Quality Prediction System Architecture</div>
+
+    <div class="arch-grid">
+
+      <!-- DATA LAYER -->
+      <div class="layer-box data-layer">
+        <h3>🗄️ Data Layer</h3>
+        <div class="item">📄 apple_quality.csv<br><span style="font-size:0.69rem;color:#555">~4,000 rows · 387 KB</span></div>
+        <div class="item">📊 7 Feature Columns<br><span style="font-size:0.69rem;color:#555">Size, Weight, Sweetness,<br>Crunchiness, Juiciness,<br>Ripeness, Acidity</span></div>
+        <div class="item">🏷️ Target: Quality<br><span style="font-size:0.69rem;color:#555">good / bad (binary)</span></div>
+        <div class="item">💾 Model Artifacts<br><span style="font-size:0.69rem;color:#555">model.pkl · scaler.pkl</span></div>
+      </div>
+
+      <!-- CORE ENGINE -->
+      <div class="layer-box core-layer">
+        <h3>⚙️ Core System / Processing Engine</h3>
+        <div class="core-inner">
+          <div class="core-card">Training Pipeline<div class="sub">train_model.py</div></div>
+          <div class="core-card">Inference Engine<div class="sub">app.py</div></div>
+          <div class="core-card">GridSearchCV Tuner<div class="sub">5-fold cross-validation</div></div>
+          <div class="core-card">StandardScaler<div class="sub">fit_transform(X)</div></div>
+        </div>
+        <div class="core-full">Data Cleaning &amp; Validation
+          <div class="sub">Drop A_id · Remove bad rows · pd.to_numeric() · dropna() · LabelEncoder</div>
+        </div>
+      </div>
+
+      <!-- ML MODULES -->
+      <div class="layer-box ml-layer">
+        <h3>🤖 ML Modules</h3>
+        <div class="item">🌲 Random Forest Classifier</div>
+        <div class="item">🏷️ LabelEncoder<br><span style="font-size:0.68rem;color:#555">good→1 · bad→0</span></div>
+        <div class="item">🔍 Hyperparameter Grid<br><span style="font-size:0.68rem;color:#555">n_estimators: [50,100]<br>max_depth: [None,5,10]</span></div>
+        <div class="item">📦 Serialization<br><span style="font-size:0.68rem;color:#555">pickle.dump/load</span></div>
+      </div>
+
+      <!-- USER INTERFACE -->
+      <div class="layer-box ui-layer">
+        <h3>🖥️ User Interface</h3>
+        <div class="ui-inner">
+          <div class="ui-card">Streamlit Web App<div class="sub">localhost:8501</div></div>
+          <div class="ui-card">Interactive Sliders<div class="sub">7 features · −8.0 to +8.0</div></div>
+          <div class="ui-card">Plotly Radar Chart<div class="sub">Real-time trait profile</div></div>
+        </div>
+      </div>
+
+      <!-- OUTPUT & REPORTS -->
+      <div class="layer-box out-layer">
+        <h3>📊 Output &amp; Reports</h3>
+        <div class="out-grid">
+          <div class="out-item">🏆 Quality<br>Classification</div>
+          <div class="out-item">🎯 Confidence<br>Score (%)</div>
+          <div class="out-item">📡 Radar Chart<br>Visualization</div>
+          <div class="out-item">🌲 Algorithm<br>Info</div>
+        </div>
+      </div>
+
+    </div><!-- /arch-grid -->
+
+    <div class="caption">
+      <strong>Figure 1: Apple Quality Prediction System Architecture</strong>
+      <p>Integrated design combining data handling, ML pipeline, inference engine, and reporting system.</p>
+    </div>
+  </div><!-- /diagram-wrap -->
+
+
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <!--  DIAGRAM 2 — WORKFLOW                                        -->
+  <!-- ═══════════════════════════════════════════════════════════ -->
+  <div class="diagram-wrap">
+    <div class="diagram-title">🍎 Apple Quality Prediction System — End-to-End Workflow Diagram</div>
+
+    <div class="workflow">
+
+      <!-- USER INPUT -->
+      <div class="band band-user">
+        <div class="band-title">👤 User Input</div>
+        <div class="user-content">
+          User adjusts feature sliders on Streamlit Web UI (localhost:8501)
+          <ul>
+            <li>Actions: Set Size, Weight, Sweetness, Crunchiness, Juiciness, Ripeness, Acidity values</li>
+            <li>Slider Range: −8.0 to +8.0 · Click <strong>"INITIALIZE ANALYSIS"</strong> to trigger prediction</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="connector">↓</div>
+
+      <!-- PROCESSING LAYER -->
+      <div class="band band-processing">
+        <div class="band-title">⚙️ Processing Layer</div>
+        <div class="proc-inner">
+
+          <!-- LEFT: flow -->
+          <div>
+            <div class="proc-flow">
+              <div class="proc-diamond">
+                Input Validation
+                <div class="sub">Check correct data<br>types &amp; range</div>
+              </div>
+              <div class="proc-arrow">→</div>
+              <div style="display:flex;flex-direction:column;gap:4px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="proc-valid">✔ Valid Data</span>
+                  <div class="proc-arrow">→</div>
+                  <div class="proc-node">Feature Scaling<div class="sub">scaler.transform()</div></div>
+                  <div class="proc-arrow">→</div>
+                  <div class="proc-node">RF Inference<div class="sub">model.predict()</div></div>
+                  <div class="proc-arrow">→</div>
+                  <div class="proc-node">Confidence<div class="sub">predict_proba()</div></div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px; margin-top:6px;">
+                  <span class="proc-invalid">✘ Invalid Data</span>
+                  <div class="proc-arrow">→</div>
+                  <div class="error-node">⚠️ Show Error /<br>Default Values</div>
+                </div>
+              </div>
+            </div>
+            <div class="feedback-row">
+              ↺ &nbsp;Real-time radar chart updates as sliders are adjusted (before button click)
+            </div>
+          </div>
+
+          <!-- RIGHT: artifacts -->
+          <div class="artifacts-box">
+            <h4>📦 Model Artifacts</h4>
+            <div class="artifact-item">💾 model.pkl<br><span style="font-size:0.68rem;color:#555">Random Forest · ~2.9 MB</span></div>
+            <div class="artifact-arrow">⬍ Persist / Load Data</div>
+            <div class="artifact-item">⚖️ scaler.pkl<br><span style="font-size:0.68rem;color:#555">StandardScaler · ~0.8 KB</span></div>
+            <div style="margin-top:8px;font-size:0.69rem;color:#888;text-align:center;">@st.cache_resource<br>prevents reloading on<br>every interaction</div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="connector">↓</div>
+
+      <!-- OUTPUT -->
+      <div class="band band-output">
+        <div class="band-title">🏆 Output</div>
+        <div class="output-inner">
+          <div class="output-item">
+            <span class="icon">🍏 / 🍎</span>
+            Display Classification
+            <div class="sub">PREMIUM or REJECT<br>with color-coded card</div>
+          </div>
+          <div class="output-item">
+            <span class="icon">🎯</span>
+            Show Confidence Score
+            <div class="sub">predict_proba() → %<br>displayed as metric</div>
+          </div>
+          <div class="output-item">
+            <span class="icon">📡</span>
+            Update Radar Chart
+            <div class="sub">Plotly Scatterpolar<br>7-axis trait profile</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /workflow -->
+
+    <div class="caption">
+      <strong>Figure 2: Apple Quality Prediction System Workflow.</strong>
+      <p>End-to-end data flow from user slider input through ML inference to quality verdict output.</p>
+    </div>
+  </div><!-- /diagram-wrap -->
+
+</div><!-- /page -->
+</body>
+</html>
